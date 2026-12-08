@@ -17,7 +17,8 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
-RUBY = re.compile('￹([^￺]*)￺[^￻]*￻')
+RUBY = re.compile('￹([^￺]*)￺([^￻]*)￻')
+KANA_SIZE = 5.5
 TOKEN = re.compile(r'[A-Za-z0-9]+(?:[’\'-][A-Za-z0-9]+)*|\s+|.', re.S)
 W, H = A4
 LEFT, JP, EN, RIGHT = 32, 110, 339, W - 32
@@ -65,10 +66,76 @@ def wrap(text, width, size):
     return lines
 
 
+def ruby_lines(text, width):
+    # Each annotation and its base stay together. Extra-wide readings reserve
+    # horizontal space on both sides of the base word.
+    pieces = []
+    pos = 0
+    for match in RUBY.finditer(text):
+        pieces.extend((c, '') for c in text[pos:match.start()])
+        pieces.append(match.groups())
+        pos = match.end()
+    pieces.extend((c, '') for c in text[pos:])
+    lines = []
+    line = []
+    x = 0
+    for base, reading in pieces:
+        bw = glyph_width(base, SIZE)
+        rw = glyph_width(reading, KANA_SIZE)
+        advance = max(bw, rw)
+        if x and x + advance > width:
+            lines.append(line)
+            line = []
+            x = 0
+        line.append((x + (advance-bw)/2, base, bw, x + (advance-rw)/2, reading))
+        x += advance
+    if line:
+        lines.append(line)
+    return lines
+
+
+def draw_ruby_line(canvas, units, y):
+    # Draw continuous base characters in one run for text selection and search.
+    for is_reading in (False, True):
+        obj = canvas.beginText()
+        obj.setFillColor(INK)
+        size = SIZE
+        baseline = y
+        if is_reading:
+            size = KANA_SIZE
+            baseline += 9
+        obj.setFont(FONT, size)
+        end = -1
+        run = []
+        start = 0
+        for bx, base, bw, rx, reading in units:
+            x, word, width = bx, base, bw
+            if is_reading:
+                if not reading:
+                    continue
+                x, word, width = rx, reading, glyph_width(reading, KANA_SIZE)
+            if abs(x-end) > 0.001 and run:
+                obj.setTextOrigin(JP+start, baseline)
+                obj.textOut(''.join(run))
+                run = []
+            if not run:
+                start = x
+            run.append(word)
+            end = x + width
+        if run:
+            obj.setTextOrigin(JP+start, baseline)
+            obj.textOut(''.join(run))
+            canvas.drawText(obj)
+
+
 class Transcript:
-    def __init__(self, path):
+    def __init__(self, path, furigana=False):
+        self.furigana = furigana
         self.pdf = Canvas(str(path), pagesize=A4, pageCompression=1)
-        self.pdf.setTitle('Persona 5 Royal | Japanese–English transcript')
+        title = 'Persona 5 Royal | Japanese–English transcript'
+        if furigana:
+            title += ' with furigana'
+        self.pdf.setTitle(title)
         self.section = ''
         self.y = 0
         self.page = 0
@@ -104,32 +171,48 @@ class Transcript:
             c.drawString(LEFT,self.y,line)
             self.y -= size+4
         self.y -= 5
+        if self.furigana:
+            self.y -= 7
 
     def line(self, ref, jp, en, note=''):
         left = wrap(ref,JP-LEFT-10,7)
         if note:
             left += wrap(note,JP-LEFT-10,7)
-        cols = [(LEFT,left,7,MUTED),(JP,wrap(jp,EN-JP-12,SIZE),SIZE,INK),
+        step = 13
+        gap = 4
+        rule_offset = 6
+        jp_lines = []
+        if self.furigana:
+            jp_lines = ruby_lines(jp, EN-JP-12)
+            step = 19
+            gap = 5
+            rule_offset = 12
+        else:
+            jp_lines = wrap(RUBY.sub(r'\1',jp), EN-JP-12, SIZE)
+        cols = [(LEFT,left,7,MUTED),(JP,jp_lines,SIZE,INK),
                 (EN,wrap(en,RIGHT-EN,SIZE),SIZE,INK)]
         count = max(1,*(len(lines) for _,lines,_,_ in cols))
-        if self.y-13*min(count,45)<38:
+        if self.y-step*min(count,45)<38:
             self.new_page()
         for j in range(count):
             if self.y<42:
                 self.new_page()
             for x,lines,size,color in cols:
                 if j<len(lines):
+                    if self.furigana and x == JP:
+                        draw_ruby_line(self.pdf, lines[j], self.y)
+                        continue
                     self.pdf.setFillColor(color)
                     self.pdf.setFont(FONT,size)
                     self.pdf.drawString(x,self.y,lines[j])
-            self.y -= 13
+            self.y -= step
         self.pdf.setStrokeColor(RULE)
         self.pdf.setLineWidth(.25)
-        self.pdf.line(LEFT,self.y+6,RIGHT,self.y+6)
-        self.y -= 4
+        self.pdf.line(LEFT,self.y+rule_offset,RIGHT,self.y+rule_offset)
+        self.y -= gap
 
 
-def build(reader, target, font):
+def build(reader, target, font, furigana=False):
     source = reader.read_text(encoding='utf8')
     data = json.loads(source.split('<script>const DATA=',1)[1].split('</script>',1)[0])
     rows = {}
@@ -147,14 +230,19 @@ def build(reader, target, font):
     assert rows.keys()==owner.keys()
     rl_config.useA85=0
     pdfmetrics.registerFont(TTFont(FONT,str(font)))
-    doc = Transcript(target)
+    doc = Transcript(target, furigana)
     doc.section='Japanese / English'
-    doc.heading('Full dialogue transcript','story',0,True)
+    heading = 'Full dialogue transcript'
+    edition = 'This bilingual edition uses base Japanese text without furigana.'
+    if furigana:
+        heading += ' with furigana'
+        edition = 'Kana above kanji follow the reader. Automatic readings may be inaccurate for names.'
+    doc.heading(heading,'story',0,True)
     for msg in ['Story order follows the reading edition. The complete script library follows the story.',
                 'Use the PDF bookmarks to jump to a passage, category or script file.',
                 'Columns show the source row or speaker, Japanese, and English. A dash marks a missing language.',
                 'Source: Jo-Mako’s Persona 5 Royal workbook. Story order: Timrod’s Royal playthrough.',
-                'This bilingual edition uses base Japanese text without furigana.']:
+                edition]:
         doc.pdf.setFont(FONT,9)
         doc.pdf.setFillColor(INK)
         doc.pdf.drawString(LEFT,doc.y,msg)
@@ -165,7 +253,7 @@ def build(reader, target, font):
         if ref:
             label=ref
         details=' · '.join(filter(None,(who,note)))
-        doc.line(label,RUBY.sub(r'\1',jp) or '—',en or '—',details)
+        doc.line(label,jp or '—',en or '—',details)
     for ch in data['routes']:
         title=' · '.join(filter(None,[ch['date'],ch['title']]))
         doc.section='Story order'
@@ -175,7 +263,14 @@ def build(reader, target, font):
             for sec in html.fragment_fromstring(fragment,create_parent=True).xpath('./section'):
                 doc.heading(sec.findtext('h3'),'casino-'+sec.get('id'),2)
                 for node in sec.xpath('./div[contains(@class,"line")]'):
-                    for rt in node.xpath('.//rt'):rt.drop_tree()
+                    for ruby in node.xpath('.//ruby'):
+                        rt = ruby.find('rt')
+                        if rt is None:
+                            continue
+                        reading = rt.text_content()
+                        rt.drop_tree()
+                        if furigana:
+                            ruby.text = '￹' + ruby.text_content() + '￺' + reading + '￻'
                     jp,en,meta=node.xpath('./div')
                     doc.line(' '.join(meta.itertext()),jp.text_content(),en.text_content())
             continue
@@ -210,7 +305,13 @@ def build(reader, target, font):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--reader',type=Path,default=Path('index.html'))
-    parser.add_argument('--output',type=Path,default=Path('Persona 5 Royal Transcript.pdf'))
+    parser.add_argument('--output',type=Path,default=None)
     parser.add_argument('--font',type=Path,required=True)
+    parser.add_argument('--furigana',action='store_true',help='Print kana above the Japanese text')
     args=parser.parse_args()
-    build(args.reader,args.output,args.font)
+    if args.output is None:
+        filename = 'Persona 5 Royal Transcript.pdf'
+        if args.furigana:
+            filename = 'Persona 5 Royal Transcript - Furigana.pdf'
+        args.output = Path(filename)
+    build(args.reader,args.output,args.font,args.furigana)

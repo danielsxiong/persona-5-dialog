@@ -17,6 +17,28 @@ button,input,select{font:inherit}button,select,input[type=search]{padding:8px 11
 .line .en{grid-area:en;color:#514e4b}
 .speaker{grid-area:speaker;display:flex;align-items:center;gap:9px;font-size:14px;font-weight:650;line-height:1.35;color:var(--voice)}
 .initial{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;color:white;background:var(--voice);font-size:13px;letter-spacing:.02em}
+.portrait,.silhouette{
+ flex:none;display:block;position:relative;overflow:hidden;
+ width:48px;height:48px;border-radius:50%;background:#ece6dc;
+ border:2px solid var(--voice);background:color-mix(in srgb,var(--voice) 12%,#fffaf2);
+}
+.portrait img{display:block;width:100%;height:100%;object-fit:contain;transform:translate(var(--face-x,0%),var(--face-y,4%)) scale(var(--zoom,1.12))}
+.portrait[data-character="morgana"]{--zoom:1.06;--face-y:10%}
+.portrait[data-character="sojiro"]{--face-x:18%;--face-y:10%;--zoom:1.2}
+.portrait[data-character="ryuji"],.portrait[data-character="skull"]{--face-x:-12%}
+.portrait[data-character="futaba"],.portrait[data-character="oracle"]{--face-x:-15%}
+.portrait[data-character="akechi"],.portrait[data-character="yusuke"]{--face-x:-9%}
+.portrait[data-character="haru"],.portrait[data-character="kasumi"],.portrait[data-character="sae"]{--face-x:9%}
+.portrait[data-character="takemi"],.portrait[data-character="queen"]{--face-y:-4%}
+.portrait[data-character="shido"],.portrait[data-character="iwai"],.portrait[data-character="igor"]{--zoom:1.28}
+.portrait[data-character="joker"] img,.portrait[data-character="hifumi"] img,
+.portrait[data-character="chihaya"] img,.portrait[data-character="shinya"] img,
+.portrait[data-character="yoshida"] img,.portrait[data-character="kamoshida"] img{
+ --face-y:-9%;--zoom:1.32;
+}
+.silhouette{--voice:#77736f;background:#e9e4da}
+.silhouette::before,.silhouette::after{content:"";position:absolute;background:var(--voice);border-radius:50%;left:31%;width:38%;top:17%;height:42%}
+.silhouette::after{left:13%;width:74%;top:63%;height:55%}
 .line.reply{background:#f4e8de;border-left:3px solid var(--red);padding-inline:12px 4px}
 .line.reply+.reply{border-top:1px solid #fff9}
 .line.reply .initial{border-radius:5px;background:var(--red)}
@@ -57,6 +79,7 @@ body:has(#hide:checked) .line.revealed .en{display:block;margin-top:8px}
   padding-block:12px;
  }
  .speaker{align-self:center}.initial{width:28px;height:28px;font-size:12px}
+ .portrait,.silhouette{width:44px;height:44px}
  body:has(#hide:checked) .line.revealed .en{margin-top:1px}
  .line .ja{font-size:19px}
 }
@@ -64,7 +87,7 @@ body:has(#hide:checked) .line.revealed .en{display:block;margin-top:8px}
  .meta,.reveal,#definition,.save-word,.source-info{display:none!important}
  .line,.line:has(.source-info:not([hidden])),body:has(#hide:checked) .line{display:block;padding:7px 0}
  .word{text-decoration:none;background:transparent!important}
- .initial{display:none}.speaker{color:black}
+ .initial,.portrait,.silhouette{display:none}.speaker{color:black}
 }
 </style></head><body><header><div><p>Persona 5 Royal</p><h1>Dialogue reader</h1><p>Japanese and English · Story, choices, and side scenes</p></div></header>
 <main><nav aria-label="Reader navigation"><a id="storyLink" href="#read/casino">Story order</a><a id="filesLink" href="#archive">Script library</a><a id="searchLink" href="#search">Find dialogue</a><a class="pdf-download" href="Persona%205%20Royal%20Transcript.pdf" download="Persona 5 Royal Transcript.pdf">Download full PDF</a><a class="pdf-download pdf-furigana" href="Persona%205%20Royal%20Transcript%20-%20Furigana.pdf" download="Persona 5 Royal Transcript - Furigana.pdf">PDF with furigana</a></nav>
@@ -72,6 +95,7 @@ body:has(#hide:checked) .line.revealed .en{display:block;margin-top:8px}
 <aside id="definition" popover="auto" role="dialog" aria-label="Word definition"></aside>
 <div class="controls" role="group" aria-label="Reading controls"><label><input id="furi" type="checkbox"> Furigana</label><label><input id="hide" type="checkbox"> Hide English</label></div>
 <details class="notes"><summary>Sources and reading notes</summary>
+<p>Character portraits from Persona 5 Royal © ATLUS, via <a href="https://www.lp.zone/t/colors-flying-high-lets-play-persona-5-royal/3971">Timrod’s illustrated playthrough</a>. Speaker labels follow the workbook.</p>
 <p>The story follows Timrod’s Royal playthrough. “Text match” means the English wording matches the written playthrough after punctuation and spacing are normalized. “Screen match” links to a screenshot. “Script order” fills a short gap between two matches in the same file. Full scripts include possible replies, alternate outcomes, and unused text. A single playthrough can show only some of them. Passages 10 and 9 appear in calendar order. Alternate routes and Romance are available in the arc picker. The library also contains files whose place in the story is unknown.</p>
 <p>Row numbers use the <i>Persona 5 Royal</i> worksheet unless a Japanese worksheet is named. Missing or ambiguous language pairs are labeled. Furigana outside the casino prologue is generated with UniDic and may misread names and unusual words. Dates identify a playthrough installment and can cover several days.</p>
 <p><a href="https://www.lp.zone/t/colors-flying-high-lets-play-persona-5-royal/3971">Illustrated playthrough</a> · <a href="Persona%205%20Royal.xlsx">Local source workbook</a> · <a href="https://www.mediafire.com/file/rm7a59b87jfenvg/Persona_5_Royal.xlsx/file">Jo-Mako’s original download</a></p></details>
@@ -504,6 +528,7 @@ let vocabularyTerms;
 const definition=document.getElementById('definition');
 const savedKey='p5r-saved-words';
 let activeWord;
+let definitionScrollY;
 function savedWords(){
  try{
   const words=JSON.parse(localStorage.getItem(savedKey)||'[]');
@@ -567,6 +592,7 @@ function showDefinition(trigger,entry){
  head.append(label,dismiss);
  definition.replaceChildren(head,el('div',part,'part'),el('p',meaning,'meaning'),saveControl(entry));
  activeWord=trigger;
+ definitionScrollY=window.scrollY;
  trigger.setAttribute('aria-expanded','true');
  definition.showPopover();
  const rect=trigger.getBoundingClientRect();
@@ -578,7 +604,10 @@ function showDefinition(trigger,entry){
  definition.style.left=Math.max(12,Math.min(innerWidth-width-12,rect.left+(rect.width-width)/2))+'px';
 }
 window.addEventListener('resize',closeDefinition);
-window.addEventListener('scroll',closeDefinition,{passive:true});
+window.addEventListener('scroll',()=>{
+ // Focusing a word can queue a scroll event before its definition opens.
+ if(activeWord&&window.scrollY!==definitionScrollY)closeDefinition();
+},{passive:true});
 function markWords(container,matches,terms){
  // The offsets count Unicode characters in the base text, excluding ruby readings.
  let position=0;
@@ -747,22 +776,67 @@ function savedView(root){
  root.append(list,dictionaryCredit());
 }
 const speakerColors=['#844237','#485781','#27675e','#7e3e66','#61518c','#80541d','#375e78','#59602a'];
+const portraitNames=new Set([
+ 'Joker','Morgana','Ryuji','Ann','Yusuke','Makoto','Futaba','Haru','Akechi','Kasumi','Sumire',
+ 'Sojiro','Sae','Kawakami','Takemi','Hifumi','Chihaya','Ohya','Maruki','Mishima','Iwai','Yoshida',
+ 'Shinya','Igor','Caroline','Justine','Lavenza','Jose','Shiho','Skull','Panther','Queen','Fox',
+ 'Noir','Oracle','Kamoshida','Madarame','Kaneshiro','Okumura','Shido','Shadow Kamoshida',
+ 'Shadow Madarame','Shadow Kaneshiro','Shadow Sae'
+]);
+const speakerAliases=new Map(Object.entries({
+ 'Reply option':'Joker','主人公':'Joker','モルガナ':'Morgana','坂本 竜司':'Ryuji','Sakamoto':'Ryuji',
+ '高巻 杏':'Ann','アン':'Ann','新島 真':'Makoto','喜多川 祐介':'Yusuke','佐倉 双葉':'Futaba',
+ '奥村 春':'Haru','明智 吾郎':'Akechi','芳♀ かすみ':'Kasumi','芳澤 かすみ':'Kasumi','芳澤 すみれ':'Sumire',
+ '佐倉 惣治郎':'Sojiro','新島 冴':'Sae','Ms. Kawakami':'Kawakami','川上先生':'Kawakami',
+ '国語の川上':'Kawakami','川上 貞代':'Kawakami','武見 妙':'Takemi','丸喜 拓人':'Maruki',
+ '三島':'Mishima','三島 由輝':'Mishima','東郷 一二三':'Hifumi','御船 千早':'Chihaya',
+ '大宅 一子':'Ohya','岩井 宗久':'Iwai','吉田 寅之助':'Yoshida','織田 信也':'Shinya',
+ 'イゴール':'Igor','カロリーヌ':'Caroline','ジュスティーヌ':'Justine','ラヴェンツァ':'Lavenza',
+ 'ジョゼ':'Jose','鈴井 志帆':'Shiho','鴨志田 卓':'Kamoshida','斑目 市太郎':'Madarame',
+ '金城 潤矢':'Kaneshiro','奥村 邦和':'Okumura','獅童 正義':'Shido'
+}));
+function speakerIcon(name,character){
+ const badge=el('span');
+ badge.setAttribute('aria-hidden','true');
+ function initials(){
+  const pieces=name.split(/\s+/);
+  let text=pieces[0].slice(0,1);
+  if(pieces.length>1)text+=pieces.at(-1).slice(0,1);
+  if(name==='Reply option')text='↳';
+  badge.className='initial';
+  badge.textContent=text.toUpperCase();
+ }
+ if(portraitNames.has(character)){
+  const key=character.toLowerCase().replaceAll(' ','-');
+  const image=el('img');
+  image.alt='';
+  image.loading='lazy';
+  image.decoding='async';
+  image.onerror=initials;
+  let extension='.png';
+  if(key==='kaneshiro')extension='.jpeg';
+  image.src='portraits/'+key+extension;
+  badge.className='portrait';
+  badge.dataset.character=key;
+  badge.append(image);
+ }else if(/[?？]|\b(unknown|mysterious|voice)\b|謎の|の声$|^Alibaba$/i.test(name)){
+  badge.className='silhouette';
+ }else{
+  initials();
+ }
+ return badge;
+}
 function speakerLabel(name){
  const label=el('div',null,'speaker');
  if(!name)return label;
+ // Use only names present in the line. Never infer an anonymous speaker from the scene.
+ const explicitName=name.replace(/^\(Phone\) |^\(SE\)/,'').replace(/'s Voice$/,'');
+ const character=speakerAliases.get(explicitName)||explicitName;
  let hash=0;
- for(const letter of name)hash=(hash*31+letter.codePointAt(0))>>>0;
+ for(const letter of character)hash=(hash*31+letter.codePointAt(0))>>>0;
  label.style.setProperty('--voice',speakerColors[hash%speakerColors.length]);
- const pieces=name.split(/\s+/);
- let initials=pieces[0].slice(0,1);
- if(pieces.length>1)initials+=pieces.at(-1).slice(0,1);
- if(name==='Reply option'){
-  initials='↳';
-  label.style.setProperty('--voice','var(--red)');
- }
- const badge=el('span',initials.toUpperCase(),'initial');
- badge.setAttribute('aria-hidden','true');
- label.append(badge,el('span',name));
+ if(name==='Reply option')label.style.setProperty('--voice','var(--red)');
+ label.append(speakerIcon(name,character),el('span',name));
  return label;
 }
 function toggleTranslation(line,show){

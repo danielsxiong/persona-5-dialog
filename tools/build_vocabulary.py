@@ -22,7 +22,9 @@ from lxml import html
 
 KANJI = re.compile(r'[一-龯々]')
 RUBY = re.compile(r'￹([^￺]*)￺([^￻]*)￻')
-PARTS = {'名詞', '動詞', '形容詞', '形状詞', '副詞', '感動詞'}
+PARTS = {'名詞': 'Noun', '動詞': 'Verb', '形容詞': 'Adjective', '形状詞': 'Na-adjective',
+         '副詞': 'Adverb', '感動詞': 'Interjection', '代名詞': 'Pronoun', '接続詞': 'Conjunction',
+         '連体詞': 'Pre-noun adjective'}
 KANA = str.maketrans({code: code - 96 for code in range(0x30A1, 0x30F7)})
 
 
@@ -71,8 +73,11 @@ def build(reader, archive, output):
     terms = []
     term_ids = {}
 
-    def lookup(spelling, reading, common_only=False):
+    def lookup(spelling, reading, part, common_only=False, lemma=None):
+        # UniDic distinguishes kana homophones such as 居る and 射る by lemma.
         options = index.get(spelling)
+        if lemma and not KANJI.search(spelling) and reading in index.get(lemma, {}):
+            options = index[lemma]
         if not options:
             return None
         if reading not in options:
@@ -82,14 +87,14 @@ def build(reader, archive, output):
         priority, glosses = options[reading]
         if common_only and not priority:
             return None
-        key = spelling, reading
+        key = spelling, reading, part, tuple(glosses)
         if key not in term_ids:
             term_ids[key] = len(terms)
-            terms.append([spelling, reading.translate(KANA), '; '.join(glosses)])
+            terms.append([spelling, reading.translate(KANA), '; '.join(glosses), part])
         return term_ids[key]
 
     @lru_cache(maxsize=16384)
-    def token_ids(marked_text, curated=False):
+    def word_spans(marked_text, curated=False):
         readings = {}
         offset = 0
 
@@ -110,7 +115,7 @@ def build(reader, archive, output):
             start = text.index(token.surface, cursor)
             cursor = start + len(token.surface)
             spans.append((start, cursor))
-        ids = []
+        matches = []
         i = 0
         while i < len(tokens):
             token = tokens[i]
@@ -125,50 +130,54 @@ def build(reader, archive, output):
                 next_feature = next_token.feature
                 compound = token.surface + next_token.surface
                 if (next_feature.pos1 in {'名詞', '接尾辞'} and KANJI.search(compound)
-                        and compound in text and feature.kana and next_feature.kana):
+                        and spans[i - 1][1] == spans[i][0] and feature.kana and next_feature.kana):
                     start, end = spans[i - 1][0], spans[i][1]
                     reading = readings.get((start, end), feature.kana + next_feature.kana)
-                    term_id = lookup(compound, reading.translate(KANA), True)
+                    term_id = lookup(compound, reading.translate(KANA), 'Noun', True)
                     if term_id is not None:
-                        ids.append(term_id)
+                        matches.extend((start, end, term_id))
                         i += 1
                         continue
             spelling = feature.orthBase
             if not spelling or len(spelling) < 2 and not KANJI.search(spelling):
+                continue
+            if spelling == 'すみれ':
                 continue
             reading = feature.kanaBase
             if token.surface == spelling:
                 reading = readings.get(spans[i - 1], reading)
             if reading:
                 reading = reading.translate(KANA)
-            term_id = lookup(spelling, reading)
+            lemma = (feature.lemma or '').split('-')[0]
+            term_id = lookup(spelling, reading, PARTS[feature.pos1], lemma=lemma)
             if term_id is not None:
-                ids.append(term_id)
-        return list(dict.fromkeys(ids))
+                start, end = spans[i - 1]
+                matches.extend((start, end, term_id))
+        return matches
 
     source = reader.read_text(encoding='utf-8-sig')
     casino = re.search(r'<template id="casinoScenes">(.*?)</template>', source, re.S)[1]
     casino_doc = html.fragment_fromstring(casino, create_parent=True)
-    casino_ids = []
+    casino_matches = []
     for line in casino_doc.xpath('.//*[@class="ja"]'):
         for reading in list(line.iterdescendants('rt')):
             ruby = reading.getparent()
             ruby.text = '￹' + ruby.text + '￺' + reading.text_content() + '￻'
             reading.drop_tree()
-        casino_ids.extend(token_ids(line.text_content(), curated=True))
+        casino_matches.append(word_spans(line.text_content(), curated=True))
     chunks = {}
     for part, encoded in re.findall(r'id="part(\d+)">([A-Za-z0-9+/=]+)</script>', source):
         rows = json.loads(gzip.decompress(base64.b64decode(encoded)))
         values = {}
         for i, row in enumerate(rows):
             if row and row[1]:
-                ids = token_ids(row[1])
-                if ids:
-                    values[i] = ids
+                matches = word_spans(row[1])
+                if matches:
+                    values[i] = matches
         chunks[part] = encode(values)
-    if not chunks or not casino_ids:
+    if not chunks or not casino_matches:
         raise ValueError('Missing transcript or prologue data in reader')
-    data = dict(date=date, terms=encode(terms), casino=list(dict.fromkeys(casino_ids)), chunks=chunks)
+    data = dict(version=2, date=date, terms=encode(terms), casino=casino_matches, chunks=chunks)
     notice = ('// Vocabulary adapted from JMdict (© EDRDG), through JMdict Simplified.\n'
               '// https://www.edrdg.org/edrdg/licence.html | https://creativecommons.org/licenses/by-sa/4.0/\n')
     output.write_text(notice + 'window.personaVocabulary = '

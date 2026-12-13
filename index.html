@@ -17,7 +17,7 @@ button,input,select{font:inherit}button,select,input[type=search]{padding:8px 11
 .study-tools{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;margin-block:12px}.vocabulary{border-top:2px solid var(--rule);margin-top:24px;scroll-margin-top:16px}.vocabulary h3{margin-top:16px}.vocab-entries{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:0 20px;padding:0;list-style:none;margin:8px 0}.vocab-entry{border-bottom:1px solid var(--rule);padding:7px 0;overflow-wrap:anywhere}.vocab-entry [lang=ja]{font:17px/1.9 'Yu Gothic',Meiryo,sans-serif}.vocab-entry rt{display:ruby-text;font-size:.62em}.vocab-entry .en{display:block;font-size:.9rem}.vocab-more{margin-top:12px}.vocab-more summary{cursor:pointer;color:var(--red)}.vocab-credit{font-size:.8rem;color:var(--muted)}
 @media print{main{padding-bottom:0}.study-tools,.vocab-more summary{display:none}.vocabulary h3{break-after:avoid}.vocab-entry{break-inside:avoid}body .ja{line-height:2.08}body .ja rt{display:ruby-text;font-size:.56em;font-weight:400}}
 .line{
- display:grid;grid-template-columns:148px minmax(0,1.03fr) minmax(0,1fr) 32px;
+ display:grid;grid-template-columns:148px minmax(0,1.03fr) minmax(0,1fr) auto;
  grid-template-areas:"speaker ja en source";align-items:start;gap:8px 18px;
  padding:17px 4px;border-bottom:1px solid var(--rule);overflow-wrap:anywhere;
 }
@@ -51,13 +51,29 @@ button,input,select{font:inherit}button,select,input[type=search]{padding:8px 11
 .line.reply+.reply{border-top:1px solid #fff9}
 .line.reply .initial{border-radius:5px;background:var(--red)}
 .line.target{background:#f7e5cb;box-shadow:inset 3px 0 #a75529}
-.line .meta{grid-area:source;font-size:13px;color:var(--muted);justify-self:end;background:transparent;border:0;padding:0;width:32px;height:32px;letter-spacing:1px;font-weight:bold}
+.line-tools{grid-area:source;display:flex;align-items:center;justify-content:flex-end;gap:3px;min-width:107px}
+.line .meta{font-size:13px;color:var(--muted);background:transparent;border:0;padding:0;width:32px;height:32px;letter-spacing:1px;font-weight:bold}
+.grammar-button{font-size:13px;font-weight:600;line-height:1.4;background:transparent;border:0;padding:7px 6px;color:var(--muted)}
+.grammar-button:hover,.grammar-button[aria-expanded=true]{color:var(--red);background:color-mix(in srgb,var(--red) 10%,transparent)}
+.grammar-panel{
+ grid-column:1/-1;margin:9px 0 0;padding:14px 18px;border-left:3px solid var(--red);
+ background:color-mix(in srgb,var(--paper) 95%,var(--ink));font-size:15px;line-height:1.55;
+}
+.grammar-sentence+.grammar-sentence{border-top:1px solid var(--rule);margin-top:16px;padding-top:14px}
+.grammar-sentence p{margin:0 0 9px;font:18px/1.75 'Yu Gothic',Meiryo,sans-serif}
+.grammar-sentence dl{margin:0;display:grid;grid-template-columns:minmax(105px,20%) minmax(0,1fr);gap:10px 18px}
+.grammar-sentence dt{font-size:16px;font-weight:600;color:var(--red)}
+.grammar-sentence dt small{display:block;font-weight:400}
+.grammar-sentence dt .standard{display:block;margin:2px 0 0;color:var(--ink);font-weight:500}
+.grammar-sentence dd{margin:0;max-width:78ch}
+.grammar-sentence dd strong{display:block;font-size:14px}
+.grammar-panel footer{font-size:12px;color:var(--muted);margin-top:14px}
 .line .meta:hover,.line .meta[aria-expanded=true]{background:#0001}
 .line:has(.source-info:not([hidden])){grid-template-areas:"speaker ja en source" "info info info info"}
 .source-info:not([hidden]){grid-area:info;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px 14px;font-size:13px;color:var(--muted);padding:5px 0}
 .reveal{display:none;color:var(--red);background:transparent;border-color:#c8aea3;font-size:13px;line-height:1.4;padding:6px 10px;justify-self:end}
 body:has(#hide:checked) .line{
- grid-template-columns:148px minmax(0,1fr) auto 32px;
+ grid-template-columns:148px minmax(0,1fr) auto auto;
  grid-template-areas:"speaker ja toggle source" "speaker en en en" "info info info info";
  row-gap:0;
 }
@@ -95,7 +111,7 @@ body:has(#hide:checked) .line.revealed .en{display:block;margin-top:8px}
  }
  [data-theme="dark"] header{background:#121215;border-bottom-color:#c74e49}
  [data-theme="dark"] header p{color:#d2cdd0}
- [data-theme="dark"] :is(select,input[type=search],button:where(:not(.reveal,.meta,.save-word,.dismiss,#theme))){
+ [data-theme="dark"] :is(select,input[type=search],button:where(:not(.reveal,.meta,.grammar-button,.save-word,.dismiss,#theme))){
   background:var(--panel);border-color:var(--edge);
  }
  [data-theme="dark"] input::placeholder{color:var(--muted)}
@@ -133,7 +149,7 @@ body:has(#hide:checked) .line.revealed .en{display:block;margin-top:8px}
 }
 @media(max-width:850px){
  .line,.line:has(.source-info:not([hidden])),body:has(#hide:checked) .line{
-  grid-template-columns:minmax(0,1fr) auto 32px;gap:5px 9px;
+  grid-template-columns:minmax(0,1fr) auto auto;gap:5px 9px;
   grid-template-areas:"speaker toggle source" "ja ja ja" "en en en" "info info info";
   padding-block:12px;
  }
@@ -142,8 +158,19 @@ body:has(#hide:checked) .line.revealed .en{display:block;margin-top:8px}
  body:has(#hide:checked) .line.revealed .en{margin-top:1px}
  .line .ja{font-size:19px}
 }
+@media(max-width:560px){
+ body:has(#hide:checked) .line{
+  grid-template-areas:"speaker speaker source" "ja ja ja" "toggle toggle toggle" "en en en" "info info info";
+ }
+ .line .reveal{justify-self:start}
+ .grammar-panel{padding:12px}
+ .grammar-sentence dl{display:block}
+ .grammar-sentence dt small{display:inline;margin-left:8px}
+ .grammar-sentence dd{margin:2px 0 12px}
+}
 @media print{
- .meta,.reveal,#definition,.save-word,.source-info{display:none!important}
+ .line-tools,.reveal,#definition,.save-word,.source-info{display:none!important}
+ .line:has(.grammar-panel:not([hidden])){break-inside:auto}
  .line,.line:has(.source-info:not([hidden])),body:has(#hide:checked) .line{display:block;padding:7px 0}
  .word{text-decoration:none;background:transparent!important}
  .initial,.portrait,.silhouette{display:none}.speaker{color:black}
@@ -174,6 +201,7 @@ themeButton.addEventListener('click',()=>{
 });
 </script>
 <details class="notes"><summary>Sources and reading notes</summary>
+<p>Grammar notes use offline rules and UniDic word analysis. An arrow shows a fuller or more neutral way of saying a spoken form. Regional expressions can also be used playfully. Tone and context can change the meaning, and short replies or pauses may only have a brief note.</p>
 <p>Character portraits from Persona 5 Royal © ATLUS, via <a href="https://www.lp.zone/t/colors-flying-high-lets-play-persona-5-royal/3971">Timrod’s illustrated playthrough</a>. Speaker labels follow the workbook.</p>
 <p>The story follows Timrod’s Royal playthrough. “Text match” means the English wording matches the written playthrough after punctuation and spacing are normalized. “Screen match” links to a screenshot. “Script order” fills a short gap between two matches in the same file. Full scripts include possible replies, alternate outcomes, and unused text. A single playthrough can show only some of them. Passages 10 and 9 appear in calendar order. Alternate routes and Romance are available in the arc picker. The library also contains files whose place in the story is unknown.</p>
 <p>Row numbers use the <i>Persona 5 Royal</i> worksheet unless a Japanese worksheet is named. Missing or ambiguous language pairs are labeled. Furigana outside the casino prologue is generated with UniDic and may misread names and unusual words. Dates identify a playthrough installment and can cover several days.</p>
@@ -925,6 +953,132 @@ function toggleTranslation(line,show){
  reveal.textContent='Show English';
  if(show)reveal.textContent='Hide translation';
 }
+// Use local scripts so the same files also work when opened directly from disk.
+window.readerGrammar=Object.create(null);
+const grammarPacks=new Map();
+function loadGrammar(name){
+ if(grammarPacks.has(name))return grammarPacks.get(name);
+ const request=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  script.src='grammar/'+name+'.js';
+  script.onload=()=>{
+   const encoded=window.readerGrammar[name];
+   delete window.readerGrammar[name];
+   script.remove();
+   resolve(unpack(encoded));
+  };
+  script.onerror=()=>{
+   script.remove();
+   reject(new Error('Missing grammar pack '+name));
+  };
+  document.head.append(script);
+ });
+ grammarPacks.set(name,request);
+ request.then(()=>{
+  // Keep the shared rules and a few nearby packs in memory.
+  for(const key of grammarPacks.keys()){
+   if(grammarPacks.size<=4)break;
+   if(key!=='rules'&&key!==name)grammarPacks.delete(key);
+  }
+ },()=>grammarPacks.delete(name));
+ return request;
+}
+function grammarSentence(chars,readings,start,end,notes,rules){
+ const section=el('section',null,'grammar-sentence');
+ const sentence=el('p');
+ sentence.lang='ja';
+ for(let pos=start;pos<end;){
+  const ruby=readings.get(pos);
+  if(ruby&&pos+ruby.length<=end){
+   sentence.append(ruby.node.cloneNode(true));
+   pos+=ruby.length;
+  }else{
+   sentence.append(chars[pos]);
+   pos++;
+  }
+ }
+ const list=el('dl');
+ for(const [from,to,id,base] of notes){
+  const [title,explanation,standard]=rules[id];
+  const phrase=el('dt',chars.slice(start+from,start+to).join(''));
+  phrase.lang='ja';
+  if(standard){
+   phrase.append(el('small','→ '+standard,'standard'));
+  }else if(base){
+   const form=el('small','From '+base);
+   form.lang='en';
+   phrase.append(form);
+  }
+  const detail=el('dd');
+  detail.append(el('strong',title),explanation);
+  list.append(phrase,detail);
+ }
+ section.append(sentence,list);
+ return section;
+}
+async function explainLine(line,panel){
+ let pack='casino';
+ let index=Number(line.dataset.casinoIndex);
+ if(line.dataset.row){
+  const rowNumber=Number(line.dataset.row);
+  pack=String(Math.floor(rowNumber/10000));
+  index=rowNumber%10000;
+ }
+ const [rules,rows]=await Promise.all([loadGrammar('rules'),loadGrammar(pack)]);
+ const sentences=rows[index];
+ if(!sentences?.length)throw new Error('Grammar unavailable for this line');
+ // Read the base characters without counting furigana or dictionary wrappers.
+ const chars=[];
+ const readings=new Map();
+ function collect(node){
+  if(node.nodeType===Node.TEXT_NODE){
+   chars.push(...node.data);
+  }else if(node.tagName==='RUBY'){
+   const base=Array.from(node.firstChild.textContent);
+   readings.set(chars.length,{node,length:base.length});
+   chars.push(...base);
+  }else{
+   for(const child of node.childNodes)collect(child);
+  }
+ }
+ collect(line.querySelector('.ja'));
+ const content=document.createDocumentFragment();
+ for(const [start,end,notes] of sentences){
+  content.append(grammarSentence(chars,readings,start,end,notes,rules));
+ }
+ content.append(el('footer','Automatic grammar notes · Meaning can vary with context.'));
+ panel.replaceChildren(content);
+}
+function grammarButton(line){
+ const button=el('button','Grammar','grammar-button');
+ button.type='button';
+ button.setAttribute('aria-expanded','false');
+ let panel;
+ button.onclick=async()=>{
+  if(panel){
+   panel.hidden=!panel.hidden;
+   button.setAttribute('aria-expanded',String(!panel.hidden));
+   return;
+  }
+  panel=el('div','Loading grammar…','grammar-panel');
+  panel.setAttribute('aria-live','polite');
+  line.append(panel);
+  button.setAttribute('aria-expanded','true');
+  try{
+   await explainLine(line,panel);
+  }catch(error){
+   console.error(error);
+   const retry=el('button','Retry');
+   retry.onclick=()=>{
+    panel.remove();
+    panel=null;
+    button.click();
+   };
+   panel.replaceChildren('Could not load the local grammar notes. ',retry);
+  }
+ };
+ return button;
+}
 function styleDialogue(line,name,script){
  const meta=line.querySelector('.meta');
  const info=el('div',null,'source-info');
@@ -940,7 +1094,10 @@ function styleDialogue(line,name,script){
   info.hidden=!info.hidden;
   sourceButton.setAttribute('aria-expanded',String(!info.hidden));
  };
- meta.replaceWith(sourceButton,info);
+ const tools=el('div',null,'line-tools');
+ if(!line.querySelector('.ja .unknown'))tools.append(grammarButton(line));
+ tools.append(sourceButton);
+ meta.replaceWith(tools,info);
  line.prepend(speakerLabel(name));
  if(name==='Reply option')line.classList.add('reply');
  if(line.querySelector('.en .unknown'))return;
@@ -950,12 +1107,13 @@ function styleDialogue(line,name,script){
  line.append(reveal);
  line.addEventListener('click',event=>{
   if(!document.getElementById('hide').checked)return;
-  if(event.target.closest('.word,.meta,.source-info,a')||!window.getSelection().isCollapsed)return;
+  if(event.target.closest('.word,.line-tools,.grammar-panel,.source-info,a')||!window.getSelection().isCollapsed)return;
   toggleTranslation(line,!line.classList.contains('revealed'));
  });
 }
 async function styleCasino(root){
- await Promise.all(Array.from(root.querySelectorAll('.line'),async line=>{
+ await Promise.all(Array.from(root.querySelectorAll('.line'),async (line,index)=>{
+  line.dataset.casinoIndex=index;
   let speaker='';
   if(line.classList.contains('guide'))speaker='Scene note';
   if(line.id.startsWith('r')){

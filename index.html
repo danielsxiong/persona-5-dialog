@@ -175,7 +175,10 @@ body:has(#hide:checked) .line.revealed .en{display:block;margin-top:8px}
  .word{text-decoration:none;background:transparent!important}
  .initial,.portrait,.silhouette{display:none}.speaker{color:black}
 }
-</style></head><body><header><div><p>Persona 5 Royal</p><h1>Dialogue reader</h1><p>Japanese and English · Story, choices, and side scenes</p></div></header>
+</style>
+<link rel="stylesheet" href="prep.css">
+<script src="prep.js"></script>
+</head><body><header><div><p>Persona 5 Royal</p><h1>Dialogue reader</h1><p>Japanese and English · Story, choices, and side scenes</p></div></header>
 <main><nav aria-label="Reader navigation"><a id="storyLink" href="#read/casino">Story order</a><a id="filesLink" href="#archive">Script library</a><a id="searchLink" href="#search">Find dialogue</a><a class="pdf-download" href="Persona%205%20Royal%20Transcript.pdf" download="Persona 5 Royal Transcript.pdf">Download full PDF</a><a class="pdf-download pdf-furigana" href="Persona%205%20Royal%20Transcript%20-%20Furigana.pdf" download="Persona 5 Royal Transcript - Furigana.pdf">PDF with furigana</a></nav>
 <div id="screen"></div><noscript>Enable JavaScript to open the embedded dialogue and switch between scenes.</noscript>
 <aside id="definition" popover="auto" role="dialog" aria-label="Word definition"></aside>
@@ -617,6 +620,9 @@ function el(tag,text,cls){
  return v;
 }
 function link(text,href){const a=el('a',text);a.href=href;return a;}
+const prepLink=link('Prep lesson','#prep/casino');
+prepLink.id='prepLink';
+document.getElementById('storyLink').after(prepLink);
 const savedLink=link('Saved words','#saved');
 savedLink.id='savedLink';
 document.getElementById('searchLink').after(savedLink);
@@ -1147,6 +1153,19 @@ function allNumbers(s){
 }
 function fmt(c){if(c.date)return c.date+' · '+c.title;return c.title;}
 function sceneTitle(i){const s=catalog[i];if(DATA.titles[s[0]])return DATA.titles[s[0]];if(s[4].length)return s[4].slice(0,3).join(' / ');return s[0];}
+// Include the short gaps filled by the reader when counting study words, too.
+function passageRows(c,group){
+ const ns=[];
+ let prev=-1;
+ for(const n of group.ns){
+  if(c.id!==2&&prev>0&&n-prev>1&&n-prev<=5){
+   for(let k=prev+1;k<n;k++)if(sceneOf(k)===group.i)ns.push(k);
+  }
+  ns.push(n);
+  prev=n;
+ }
+ return ns;
+}
 function groupRows(list){
  const groups=[];for(const n of list){const i=sceneOf(n);const last=groups.at(-1);if(last&&last.i===i)last.ns.push(n);else groups.push({i,ns:[n]});}return groups;
 }
@@ -1154,6 +1173,8 @@ let generation=0;
 async function story(root,pid,anchor){
  const c=chapterById.get(pid)||chapters[0];const route=chapters.filter(x=>x.arc===c.arc);
  const picker=el('div',null,'picker');picker.append(select('Arc',[...new Set(chapters.map(x=>x.arc))].map(x=>[x,x]),c.arc,arc=>{location.hash='read/'+chapters.find(x=>x.arc===arc).id;}),select('Passage',route.map(x=>[String(x.id),fmt(x)]),String(c.id),v=>{location.hash='read/'+v;}));
+ prepLink.href='#prep/'+c.id;
+ picker.append(prep.lessonLink(c,'Prep this passage'));
  root.append(picker,el('h2',fmt(c)));
  const desc=el('p');
  if(c.scriptOrder){
@@ -1177,7 +1198,12 @@ async function story(root,pid,anchor){
   if(c.arc==='Romance')ordered=route;
   const p=el('div',null,'pager'),idx=ordered.indexOf(c);
   if(idx>0)p.append(link('← '+fmt(ordered[idx-1]),'#read/'+ordered[idx-1].id));
-  if(idx+1<ordered.length)p.append(link(fmt(ordered[idx+1])+' →','#read/'+ordered[idx+1].id));
+  if(idx+1<ordered.length){
+   const next=ordered[idx+1];
+   const forward=el('span',null,'next-passage');
+   forward.append(prep.lessonLink(next,'Prep next'),link(fmt(next)+' →','#read/'+next.id));
+   p.append(forward);
+  }
   return p;
  };
  root.append(pag());
@@ -1192,15 +1218,14 @@ async function story(root,pid,anchor){
  const sections=await Promise.all(groups.map(async(g,j)=>{
   const section=el('section',null,'scene');section.id='group-'+j;
   const head=el('div',null,'scenehead');head.append(el('h3',sceneTitle(g.i)),link('Full script · '+catalog[g.i][0],'#file/'+g.i+'/'+g.ns[0]));
-  const list=el('ol',null,'lines');let prev=-1;
-  for(const n of g.ns){
-   if(c.id!==2&&prev>0&&n-prev>1&&n-prev<=5){
-    for(let k=prev+1;k<n;k++)if(sceneOf(k)===g.i)list.append(await drawLine(k,'Script order'));
-   }
+  const list=el('ol',null,'lines');
+  const matched=new Set(g.ns);
+  for(const n of passageRows(c,g)){
+   if(!matched.has(n)){list.append(await drawLine(n,'Script order'));continue;}
    let kind='Text match',url=c.frames[String(n)];
    if(c.scriptOrder)kind='Script order';
    if(url)kind='Screen match';
-   list.append(await drawLine(n,kind,url));prev=n;
+   list.append(await drawLine(n,kind,url));
   }
   section.append(head,list);
   const other=allNumbers(catalog[g.i]).length-new Set(g.ns).size;
@@ -1270,10 +1295,11 @@ async function render(){
  closeDefinition();
  const gen=++generation;const [tab,id='',extra='',page='0']=location.hash.slice(1).split('/').map(decodeURIComponent);
  const root=el('div');screen.replaceChildren(root);for(const a of document.querySelectorAll('nav a'))a.removeAttribute('aria-current');
- let active='storyLink';if(tab==='file'||tab==='archive')active='filesLink';if(tab==='search')active='searchLink';if(tab==='saved')active='savedLink';document.getElementById(active).setAttribute('aria-current','page');
+ let active='storyLink';if(tab==='prep')active='prepLink';if(tab==='file'||tab==='archive')active='filesLink';if(tab==='search')active='searchLink';if(tab==='saved')active='savedLink';document.getElementById(active).setAttribute('aria-current','page');
  window.scrollTo(0,0);
  try{
-  if(tab==='file')await fileView(root,id,extra);
+  if(tab==='prep')await prep.open(root,chapterById.get(id)||chapters[0]);
+  else if(tab==='file')await fileView(root,id,extra);
   else if(tab==='archive')archive(root,id,extra,Math.max(0,Number(page)||0));
   else if(tab==='saved')savedView(root);
   else if(tab==='search'){
